@@ -1,5 +1,5 @@
-name: offline_notes_vault
-description: "Offline-First Notes & Settings Vault - Lab 11 (SharedPreferences, JSON caching)."
+name: cartly
+description: "Cartly - a store-style Flutter app. Lab 11 (SharedPreferences, JSON caching) lives under Account > Labs."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

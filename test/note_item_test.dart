@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:offline_notes_vault/models/note_item.dart';
+import 'package:cartly/models/note_item.dart';
 
 void main() {
   const note = NoteItem(

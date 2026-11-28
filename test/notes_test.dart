@@ -2,23 +2,22 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:offline_notes_vault/main.dart';
-import 'package:offline_notes_vault/screens/home_screen.dart';
-import 'package:offline_notes_vault/services/storage_service.dart';
+import 'package:cartly/main.dart';
+import 'package:cartly/screens/home_screen.dart';
+import 'package:cartly/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers.dart';
 
 void main() {
   Future<void> pumpApp(
     WidgetTester tester, [
     Map<String, Object> saved = const {},
   ]) async {
-    // iPhone-sized screen so the notes below the settings are visible.
-    tester.view.physicalSize = const Size(1179, 2556);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-
+    usePhoneScreen(tester);
     SharedPreferences.setMockInitialValues(saved);
     await tester.pumpWidget(VaultApp(storage: await StorageService.init()));
+    await openLab11(tester);
   }
 
   Future<void> addNote(WidgetTester tester, String title) async {

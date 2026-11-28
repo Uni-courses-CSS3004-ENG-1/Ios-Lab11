@@ -1,4 +1,4 @@
-package kz.narxoz.offline_notes_vault
+package kz.narxoz.cartly
 
 import io.flutter.embedding.android.FlutterActivity
 

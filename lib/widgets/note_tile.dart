@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../models/note_item.dart';
+import '../theme/app_theme.dart';
 
-/// One note: checkbox to toggle, swipe left or tap the bin to delete.
 class NoteTile extends StatelessWidget {
   const NoteTile({
     super.key,
@@ -17,24 +17,23 @@ class NoteTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
     return Dismissible(
       key: ValueKey('dismiss_${note.id}'),
       direction: DismissDirection.endToStart,
       onDismissed: (_) => onDelete(),
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        decoration: BoxDecoration(
-          color: colors.error,
-          borderRadius: BorderRadius.circular(12),
+      background: const Card(
+        color: AppColors.red,
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: EdgeInsets.only(right: 20),
+            child: Icon(Icons.delete, color: Colors.white),
+          ),
         ),
-        child: Icon(Icons.delete, color: colors.onError),
       ),
       child: Card(
         child: ListTile(
+          onTap: onToggle,
           leading: Checkbox(
             key: ValueKey('check_${note.id}'),
             value: note.isCompleted,
@@ -43,18 +42,16 @@ class NoteTile extends StatelessWidget {
           title: Text(
             note.title,
             style: TextStyle(
+              fontWeight: FontWeight.w600,
               decoration: note.isCompleted ? TextDecoration.lineThrough : null,
-              color: note.isCompleted ? colors.outline : null,
             ),
           ),
           subtitle: Text(note.dateText),
           trailing: IconButton(
             key: ValueKey('delete_${note.id}'),
-            tooltip: 'Delete note',
             icon: const Icon(Icons.delete_outline),
             onPressed: onDelete,
           ),
-          onTap: onToggle,
         ),
       ),
     );

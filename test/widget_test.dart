@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:offline_notes_vault/main.dart';
-import 'package:offline_notes_vault/services/storage_service.dart';
+import 'package:cartly/main.dart';
+import 'package:cartly/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers.dart';
 
 void main() {
   Future<void> pumpApp(WidgetTester tester, Map<String, Object> saved) async {
+    usePhoneScreen(tester);
     SharedPreferences.setMockInitialValues(saved);
     final storage = await StorageService.init();
     await tester.pumpWidget(VaultApp(storage: storage));
+    await openLab11(tester);
   }
 
   ThemeMode themeMode(WidgetTester tester) =>

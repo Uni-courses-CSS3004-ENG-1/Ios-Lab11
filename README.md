@@ -1,8 +1,13 @@
-# Lab 11: Offline-First Notes & Settings Vault
+# Cartly
 
-Single-screen Flutter app that keeps all of its state on disk with
-[`shared_preferences: ^2.2.2`](https://pub.dev/packages/shared_preferences).
-Force-quit it, open it again, and everything is still there.
+A store-style shopping app in Flutter: home with deal banners and "Top picks",
+search with filters and sorting, product pages, cart, checkout and wishlist.
+Product photos and data come from the free [DummyJSON](https://dummyjson.com) demo API.
+Cart, wishlist, name and theme are saved on the device with
+[`shared_preferences`](https://pub.dev/packages/shared_preferences).
+
+**Lab 11** (Offline-First Notes & Settings Vault) lives inside the app:
+**Account → Labs → Lab 11**.
 
 ## Run
 
@@ -16,12 +21,23 @@ flutter test
 
 ```
 lib/
-├── main.dart                     # ensureInitialized → load storage → runApp
-├── models/note_item.dart         # NoteItem + toJson() / factory fromJson()
-├── services/storage_service.dart # all SharedPreferences keys + read/write
-├── screens/home_screen.dart      # header, username, Dark Mode, notes CRUD
-└── widgets/note_tile.dart        # checkbox, delete button, swipe to delete
+├── main.dart                       # ensureInitialized → load storage → runApp
+├── theme/app_theme.dart            # colors, light/dark ThemeData, header styles
+├── services/storage_service.dart   # all SharedPreferences keys + read/write
+├── shop/                           # the Cartly store
+│   ├── app_state.dart              # cart, wishlist, orders, name, dark mode
+│   ├── main_shell.dart             # bottom tabs: Home, Explore, Cart, Account
+│   ├── data/catalog.dart           # products
+│   ├── models/product.dart         # Product, categories, price helpers
+│   ├── pages/                      # home, explore, product, cart, checkout, account…
+│   └── widgets/                    # product card, price, stars, badges…
+├── labs/labs_page.dart             # small Labs list (Account → Labs)
+├── models/note_item.dart           # Lab 11: NoteItem + toJson() / fromJson()
+├── screens/home_screen.dart        # Lab 11: username, Dark Mode, notes CRUD
+└── widgets/note_tile.dart          # Lab 11: checkbox, delete, swipe to delete
 ```
+
+# Lab 11: Offline-First Notes & Settings Vault
 
 ## Theme persistence (no flicker)
 
@@ -70,12 +86,12 @@ list, so the app still opens.
 
 ## Cold Restart Test (defense)
 
-1. `flutter run` on the simulator.
+1. `flutter run` on the simulator, then open **Account → Labs → Lab 11**.
 2. Add 2 notes, tick one, type a name and tap **Save**, turn on **Dark Mode**.
 3. Kill the process: **Cmd+Shift+H** twice → swipe the app up in the app switcher
    (or press `q` in the `flutter run` terminal).
-4. Tap the app icon again. It opens **dark from the very first frame**, with the name
-   in the header and both notes (with their checkbox state).
+4. Tap the app icon again. It opens **dark from the very first frame**. Open Lab 11
+   again: the name is in the header and both notes are there (with their checkbox state).
 
 `test/cold_restart_test.dart` does the same in code: it throws away the widget tree and
 builds a new app from what is on disk.

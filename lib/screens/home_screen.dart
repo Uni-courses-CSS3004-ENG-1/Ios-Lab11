@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../models/note_item.dart';
 import '../services/storage_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/note_tile.dart';
 
-/// The single screen of the app: settings on top, notes below.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -22,17 +22,13 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Read once on startup. Falls back to 'Guest User' when nothing is saved.
   late String _userName = widget.storage.loadUserName();
-
-  // Auto-fill the field with the saved name (but leave it empty for a guest).
-  late final TextEditingController _nameController = TextEditingController(
+  late final _nameController = TextEditingController(
     text: _userName == StorageService.defaultUserName ? '' : _userName,
   );
 
-  // Notes restored from the JSON string on disk.
   late final List<NoteItem> _notes = widget.storage.loadNotes();
-  final TextEditingController _noteController = TextEditingController();
+  final _noteController = TextEditingController();
 
   @override
   void dispose() {
@@ -41,8 +37,13 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  /// Every change to the list ends here: List → JSON string → disk.
-  Future<void> _persistNotes() => widget.storage.saveNotes(_notes);
+  void _showMessage(String text, {SnackBarAction? action}) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text(text), action: action));
+  }
+
+  Future<void> _saveNotes() => widget.storage.saveNotes(_notes);
 
   Future<void> _addNote() async {
     final title = _noteController.text.trim();
@@ -55,230 +56,241 @@ class _HomeScreenState extends State<HomeScreen> {
       dateText: formatDate(now),
     );
 
-    setState(() => _notes.insert(0, note)); // prepend: newest on top
+    setState(() => _notes.insert(0, note));
     _noteController.clear();
-    await _persistNotes();
+    await _saveNotes();
   }
 
   Future<void> _toggleNote(NoteItem note) async {
-    final index = _notes.indexWhere((n) => n.id == note.id);
+    final index = _notes.indexOf(note);
     if (index == -1) return;
-    setState(() {
-      _notes[index] = note.copyWith(isCompleted: !note.isCompleted);
-    });
-    await _persistNotes();
+    setState(
+      () => _notes[index] = note.copyWith(isCompleted: !note.isCompleted),
+    );
+    await _saveNotes();
   }
 
   Future<void> _deleteNote(NoteItem note) async {
-    final index = _notes.indexWhere((n) => n.id == note.id);
+    final index = _notes.indexOf(note);
     if (index == -1) return;
     setState(() => _notes.removeAt(index));
-    await _persistNotes(); // disk is updated right away, before any Undo
-
-    if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('Deleted "${note.title}"'),
-        action: SnackBarAction(
-          label: 'UNDO',
-          onPressed: () async {
-            setState(() => _notes.insert(index.clamp(0, _notes.length), note));
-            await _persistNotes();
-          },
-        ),
+    _showMessage(
+      'Deleted "${note.title}"',
+      action: SnackBarAction(
+        label: 'UNDO',
+        onPressed: () async {
+          setState(() => _notes.insert(index, note));
+          await _saveNotes();
+        },
       ),
     );
+    await _saveNotes();
   }
 
   Future<void> _saveUserName() async {
     final name = _nameController.text.trim();
-    final messenger = ScaffoldMessenger.of(context);
     FocusScope.of(context).unfocus();
 
     if (name.isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Please enter a username first')),
-      );
+      _showMessage('Please enter a username first');
       return;
     }
 
-    await widget.storage.saveUserName(name);
     setState(() => _userName = name);
-    messenger.showSnackBar(SnackBar(content: Text('Saved "$name"')));
+    _showMessage('Saved "$name"');
+    await widget.storage.saveUserName(name);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Notes & Settings Vault')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _ProfileHeader(userName: _userName),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('userNameField'),
-                      controller: _nameController,
-                      textInputAction: TextInputAction.done,
-                      textCapitalization: TextCapitalization.words,
-                      onSubmitted: (_) => _saveUserName(),
-                      decoration: const InputDecoration(
-                        labelText: 'Username',
-                        hintText: 'Enter your name',
-                        prefixIcon: Icon(Icons.person_outline),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  FilledButton(
-                    key: const Key('saveUserNameButton'),
-                    onPressed: _saveUserName,
-                    child: const Text('Save'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: SwitchListTile(
-              key: const Key('darkModeSwitch'),
-              secondary: Icon(
-                widget.isDarkMode ? Icons.dark_mode : Icons.light_mode,
-              ),
-              title: const Text('Dark Mode'),
-              subtitle: const Text('Saved as app_theme_dark_mode'),
-              value: widget.isDarkMode,
-              onChanged: widget.onDarkModeChanged,
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'My Notes (${_notes.length})',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Row(
+      appBar: AppBar(
+        title: const Text.rich(
+          TextSpan(
+            style: TextStyle(fontWeight: FontWeight.w800),
             children: [
-              Expanded(
-                child: TextField(
-                  key: const Key('noteField'),
-                  controller: _noteController,
-                  textInputAction: TextInputAction.done,
-                  textCapitalization: TextCapitalization.sentences,
-                  onSubmitted: (_) => _addNote(),
-                  decoration: const InputDecoration(
-                    hintText: 'Write a new note…',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              IconButton.filled(
-                key: const Key('addNoteButton'),
-                tooltip: 'Add note',
-                onPressed: _addNote,
-                icon: const Icon(Icons.add),
+              TextSpan(text: 'notes'),
+              TextSpan(
+                text: '.vault',
+                style: TextStyle(color: AppColors.orange),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          if (_notes.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: Text('No notes yet. Add your first one!')),
-            )
-          else
-            for (final note in _notes)
-              NoteTile(
-                key: ValueKey(note.id),
-                note: note,
-                onToggle: () => _toggleNote(note),
-                onDelete: () => _deleteNote(note),
-              ),
+        ),
+      ),
+      body: ListView(
+        children: [
+          _Header(userName: _userName),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionTitle('Settings'),
+                Card(
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                key: const Key('userNameField'),
+                                controller: _nameController,
+                                onSubmitted: (_) => _saveUserName(),
+                                decoration: const InputDecoration(
+                                  labelText: 'Username',
+                                  prefixIcon: Icon(Icons.person_outline),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            FilledButton(
+                              key: const Key('saveUserNameButton'),
+                              onPressed: _saveUserName,
+                              child: const Text('Save'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      SwitchListTile(
+                        key: const Key('darkModeSwitch'),
+                        secondary: const Icon(
+                          Icons.dark_mode_outlined,
+                          color: AppColors.orange,
+                        ),
+                        title: const Text('Dark Mode'),
+                        value: widget.isDarkMode,
+                        onChanged: widget.onDarkModeChanged,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                _SectionTitle('My Notes (${_notes.length})'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('noteField'),
+                        controller: _noteController,
+                        onSubmitted: (_) => _addNote(),
+                        decoration: const InputDecoration(
+                          hintText: 'Write a new note…',
+                          prefixIcon: Icon(Icons.edit_note),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    IconButton.filled(
+                      key: const Key('addNoteButton'),
+                      onPressed: _addNote,
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.orange,
+                        foregroundColor: Colors.black,
+                        fixedSize: const Size(54, 54),
+                      ),
+                      icon: const Icon(Icons.add),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (_notes.isEmpty)
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.inventory_2_outlined,
+                              size: 48,
+                              color: AppColors.orange,
+                            ),
+                            SizedBox(height: 12),
+                            Text('No notes yet. Add your first one!'),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                for (final note in _notes)
+                  NoteTile(
+                    key: ValueKey(note.id),
+                    note: note,
+                    onToggle: () => _toggleNote(note),
+                    onDelete: () => _deleteNote(note),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
 
-/// `20 Nov 2026, 18:05`, without adding the intl package.
-String formatDate(DateTime d) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${d.day} ${_months[d.month - 1]} ${d.year}, '
-      '${two(d.hour)}:${two(d.minute)}';
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
 }
 
-/// "Welcome back, name" header at the top of the screen.
-class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({required this.userName});
+class _Header extends StatelessWidget {
+  const _Header({required this.userName});
 
   final String userName;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colors.primaryContainer,
-        borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [AppColors.navyLight, AppColors.navySoft],
+        ),
       ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 28,
-            backgroundColor: colors.primary,
-            foregroundColor: colors.onPrimary,
+            backgroundColor: AppColors.orange,
+            foregroundColor: Colors.black,
             child: Text(
               userName.characters.first.toUpperCase(),
-              style: textTheme.titleLarge?.copyWith(color: colors.onPrimary),
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   'Welcome back,',
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: colors.onPrimaryContainer,
-                  ),
+                  style: TextStyle(color: Colors.white70),
                 ),
                 Text(
                   userName,
                   key: const Key('headerUserName'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.headlineSmall?.copyWith(
-                    color: colors.onPrimaryContainer,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -289,4 +301,12 @@ class _ProfileHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+String formatDate(DateTime d) {
+  const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec';
+  final month = months.split(' ')[d.month - 1];
+  final hour = d.hour.toString().padLeft(2, '0');
+  final minute = d.minute.toString().padLeft(2, '0');
+  return '${d.day} $month ${d.year}, $hour:$minute';
 }

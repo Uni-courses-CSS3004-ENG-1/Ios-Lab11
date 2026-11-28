@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:offline_notes_vault/models/note_item.dart';
-import 'package:offline_notes_vault/services/storage_service.dart';
+import 'package:cartly/models/note_item.dart';
+import 'package:cartly/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
